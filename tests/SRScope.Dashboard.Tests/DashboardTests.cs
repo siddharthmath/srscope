@@ -36,6 +36,18 @@ public sealed class DashboardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task StaticDashboard_HasJavascriptContentTypeAndCsp()
+    {
+        using HttpResponseMessage home = await _client.GetAsync("/");
+        Assert.Equal(HttpStatusCode.OK, home.StatusCode);
+        Assert.Contains("<title>SRScope", await home.Content.ReadAsStringAsync());
+        Assert.Contains("default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:", home.Headers.GetValues("Content-Security-Policy"));
+        using HttpResponseMessage script = await _client.GetAsync("/js/state.js");
+        Assert.Equal(HttpStatusCode.OK, script.StatusCode);
+        Assert.Contains("javascript", script.Content.Headers.ContentType!.MediaType);
+    }
+
+    [Fact]
     public async Task Ingest_ThreeEvents_HistoryHasOrderedIdsAndPaging()
     {
         ProtocolEvent[] events = Enumerable.Range(0, 3).Select(i => new ProtocolEvent(DateTimeOffset.UnixEpoch.AddSeconds(i), "sender", EventKind.PacketSent, i)).ToArray();

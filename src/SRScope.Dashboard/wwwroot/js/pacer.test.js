@@ -1,0 +1,3 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import {Pacer} from './pacer.js';
+test('preserves order and releases with minimum gap',()=>{let t=0;const out=[],p=new Pacer(x=>out.push([x,t]),()=>t);p.setMode('Paused');p.enqueue(1);p.enqueue(2);p.setMode('Live');assert.deepEqual(out,[[1,0]]);t=149;p.pump();assert.equal(out.length,1);t=150;p.pump();assert.deepEqual(out,[[1,0],[2,150]]);});
+test('Step releases exactly one and Max drains instantly',()=>{let t=0;const out=[],p=new Pacer(x=>out.push(x),()=>t);p.setMode('Paused');[1,2,3].forEach(x=>p.enqueue(x));assert.equal(p.step(),true);assert.deepEqual(out,[1]);p.setSpeed(0);p.setMode('Live');assert.deepEqual(out,[1,2,3]);});
