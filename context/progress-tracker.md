@@ -10,7 +10,7 @@ Keep this file short. Update after every spec.
 | 03 | 1 | SR sender core + driver | ✔ | ✔ | ✔ |
 | 04 | 1 | SR receiver core + simulator | ✔ | ✔ | ✔ |
 | 05 | 1 | Sender and Receiver CLI apps | ✔ | ✔ | ✔ |
-| 06 | 2 | Impairment proxy | ☐ | ☐ | ☐ |
+| 06 | 2 | Impairment proxy | ✔ | ✔ | ✔ |
 | 07 | 2 | Dashboard backend (ingest, SignalR, SQLite, demo) | ☐ | ☐ | ☐ |
 | 08 | 2 | Dashboard UI | ☐ | ☐ | ☐ |
 | 09 | 3 | Go-Back-N, metrics, compare | ☐ | ☐ | ☐ |
@@ -27,3 +27,4 @@ Keep this file short. Update after every spec.
 - (add two-device test results and screenshots here)
 - Spec 04: solution build and test gates passed; tests passed twice (37/37 each), including simulator seeds 1–3 and the SimTransport driver transfer.
 - Spec 05: Release build passed with warnings as errors; all 44 tests passed, including CLI loopback transfers, cancellation, retries, validation, and event JSONL. Two-device Wi-Fi and 1 MB manual check pending.
+- Spec 06: serial Release build passed with warnings as errors; all 52 tests passed three consecutive times, including seeded impairment statistics, fake-socket routing/config swap, and loopback UDP transfer through 20% forward/reverse loss.
