@@ -1,0 +1,27 @@
+# Progress Tracker
+
+Keep this file short. Update after every spec.
+
+## Status
+| # | Day | Spec | Build | Tests | Done |
+|---|-----|------|-------|-------|------|
+| 01 | 1 | Solution, packet codec, checksum | ✔ | ✔ | ✔ |
+| 02 | 1 | Options, events, sinks, UDP transport | ☐ | ☐ | ☐ |
+| 03 | 1 | SR sender core + driver | ☐ | ☐ | ☐ |
+| 04 | 1 | SR receiver core + simulator | ☐ | ☐ | ☐ |
+| 05 | 1 | Sender and Receiver CLI apps | ☐ | ☐ | ☐ |
+| 06 | 2 | Impairment proxy | ☐ | ☐ | ☐ |
+| 07 | 2 | Dashboard backend (ingest, SignalR, SQLite, demo) | ☐ | ☐ | ☐ |
+| 08 | 2 | Dashboard UI | ☐ | ☐ | ☐ |
+| 09 | 3 | Go-Back-N, metrics, compare | ☐ | ☐ | ☐ |
+| 10 | 3 | Package, CI, Docker, deploy, docs | ☐ | ☐ | ☐ |
+
+## Open questions
+- None
+
+## Decisions
+- UDP port defaults: receiver 5000, proxy 5001, dashboard HTTP 8080.
+- Proxy runs inside the dashboard process.
+
+## Manual verification log
+- (add two-device test results and screenshots here)
