@@ -9,14 +9,14 @@ namespace SRScope.Sender;
 
 public static class SenderApp
 {
-    private const string Usage = "Usage: srscope-sender --to host:port (--msg text | --file path) [--m 4] [--window 8] [--timeout-ms 1000] [--chunk 256] [--max-retries 10] [--events path] [--quiet] [--no-color]\nBoth sides need equal --m, --window, and --timeout-ms.";
+    private const string Usage = "Usage: srscope-sender --to host:port (--msg text | --file path) [--m 4] [--window 8] [--timeout-ms 1000] [--chunk 256] [--max-retries 10] [--events path] [--dash http://host:8080] [--token T] [--quiet] [--no-color]\nBoth sides need equal --m, --window, and --timeout-ms.";
 
     public static async Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr, CancellationToken ct)
     {
         CliArgs parsed;
         try
         {
-            parsed = CliArgs.Parse(args, ["to", "msg", "file", "m", "window", "timeout-ms", "chunk", "max-retries", "events"]);
+            parsed = CliArgs.Parse(args, ["to", "msg", "file", "m", "window", "timeout-ms", "chunk", "max-retries", "events", "dash", "token"]);
             if (parsed.Has("help")) { await stdout.WriteLineAsync(Usage); return 0; }
             if (parsed.Get("to") is null) throw new ArgumentException("Option '--to' is required.");
             if ((parsed.Get("msg") is null) == (parsed.Get("file") is null)) throw new ArgumentException("Specify exactly one of '--msg' or '--file'.");
@@ -48,9 +48,14 @@ public static class SenderApp
         catch (Exception ex) when (ex is ArgumentException or FormatException or SocketException) { return UsageError(stderr, ex.Message); }
 
         List<IDisposable> owned = [];
+        List<IAsyncDisposable> asyncOwned = [];
         try
         {
             List<IEventSink> sinks = [];
+            string? dash = parsed.Get("dash") ?? Environment.GetEnvironmentVariable("SRSCOPE_DASH");
+            string? token = parsed.Get("token") ?? Environment.GetEnvironmentVariable("SRSCOPE_TOKEN");
+            HttpEventSink? http = dash is null ? null : new HttpEventSink(new Uri(dash), token);
+            if (http is not null) { sinks.Add(http); asyncOwned.Add(http); }
             if (parsed.Get("events") is string events) { JsonLinesEventSink json = new(events); owned.Add(json); sinks.Add(json); }
             CliEventSink sink = new(stdout, !parsed.Has("no-color"), sinks.ToArray());
             await using UdpTransport transport = new(0, remote);
@@ -71,7 +76,7 @@ public static class SenderApp
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { return 130; }
         catch (Exception ex) when (ex is TransferFailedException or IOException or SocketException or UnauthorizedAccessException)
         { await stderr.WriteLineAsync($"transfer failed: {ex.Message}"); return 1; }
-        finally { foreach (IDisposable item in owned) item.Dispose(); }
+        finally { foreach (IAsyncDisposable item in asyncOwned) await item.DisposeAsync(); foreach (IDisposable item in owned) item.Dispose(); }
     }
 
     private static IPEndPoint ParseEndpoint(string value)
