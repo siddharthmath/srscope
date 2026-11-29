@@ -7,7 +7,7 @@ Keep this file short. Update after every spec.
 |---|-----|------|-------|-------|------|
 | 01 | 1 | Solution, packet codec, checksum | ✔ | ✔ | ✔ |
 | 02 | 1 | Options, events, sinks, UDP transport | ✔ | ✔ | ✔ |
-| 03 | 1 | SR sender core + driver | ☐ | ☐ | ☐ |
+| 03 | 1 | SR sender core + driver | ✔ | ✔ | ✔ |
 | 04 | 1 | SR receiver core + simulator | ☐ | ☐ | ☐ |
 | 05 | 1 | Sender and Receiver CLI apps | ☐ | ☐ | ☐ |
 | 06 | 2 | Impairment proxy | ☐ | ☐ | ☐ |
