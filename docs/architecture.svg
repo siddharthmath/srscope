@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="240" viewBox="0 0 900 240" role="img" aria-labelledby="title desc">
+  <title id="title">SRScope architecture</title><desc id="desc">Sender and receiver exchange UDP packets through an impairment proxy hosted by the dashboard. Events stream to the dashboard and browser.</desc>
+  <style>text{font:16px sans-serif;fill:#172033}.box{fill:#eef3ff;stroke:#3559a8;stroke-width:2}.arrow{stroke:#3559a8;stroke-width:2;marker-end:url(#a)}.event{stroke:#16845b;stroke-width:2;stroke-dasharray:6 4;marker-end:url(#g)}</style>
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#3559a8"/></marker><marker id="g" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#16845b"/></marker></defs>
+  <rect class="box" x="25" y="70" width="150" height="70" rx="10"/><text x="100" y="110" text-anchor="middle">Sender</text>
+  <rect class="box" x="260" y="70" width="180" height="70" rx="10"/><text x="350" y="100" text-anchor="middle">Impairment proxy</text><text x="350" y="122" text-anchor="middle">(UDP)</text>
+  <rect class="box" x="525" y="70" width="150" height="70" rx="10"/><text x="600" y="110" text-anchor="middle">Receiver</text>
+  <path class="arrow" d="M175 95 H260"/><path class="arrow" d="M440 95 H525"/><path class="arrow" d="M525 125 H440"/><path class="arrow" d="M260 125 H175"/>
+  <rect class="box" x="350" y="175" width="210" height="50" rx="10"/><text x="455" y="206" text-anchor="middle">Dashboard + SQLite</text>
+  <rect class="box" x="700" y="175" width="170" height="50" rx="10"/><text x="785" y="206" text-anchor="middle">Browser (SignalR)</text>
+  <path class="event" d="M100 140 V198 H350"/><path class="event" d="M600 140 V198 H560"/><path class="arrow" d="M560 200 H700"/>
+</svg>

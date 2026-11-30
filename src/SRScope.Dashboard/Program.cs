@@ -8,8 +8,25 @@ using SRScope.Dashboard;
 using SRScope.Protocol;
 using SRScope.Proxy;
 
+if (args.Contains("--healthcheck", StringComparer.Ordinal))
+{
+    using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+    try
+    {
+        using var response = await client.GetAsync("http://127.0.0.1:8080/healthz");
+        return response.IsSuccessStatusCode ? 0 : 1;
+    }
+    catch (HttpRequestException) { return 1; }
+    catch (TaskCanceledException) { return 1; }
+}
+
 var builder=WebApplication.CreateBuilder(args);
-builder.WebHost.UseUrls(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")??"http://0.0.0.0:8080");
+string bindUrls=Environment.GetEnvironmentVariable("ASPNETCORE_URLS")??"http://0.0.0.0:8080";
+if (builder.Environment.IsProduction() && BindsNonLocalhost(bindUrls) && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SRSCOPE_TOKEN")))
+    throw new InvalidOperationException("SRSCOPE_TOKEN is required in Production when binding to a non-localhost address.");
+builder.WebHost.UseUrls(bindUrls);
+builder.Logging.ClearProviders();
+builder.Logging.AddSimpleConsole(options => options.SingleLine = true);
 builder.Services.Configure<JsonOptions>(o=>o.SerializerOptions.PropertyNamingPolicy=JsonNamingPolicy.CamelCase);
 string db=Environment.GetEnvironmentVariable("SRSCOPE_DB")??"./data/srscope.db";
 builder.Services.AddSingleton(new RunStore(db));builder.Services.AddSignalR();builder.Services.AddSingleton<EventPipeline>();builder.Services.AddHostedService(sp=>sp.GetRequiredService<EventPipeline>());builder.Services.AddSingleton<ProxyHost>();builder.Services.AddHostedService(sp=>sp.GetRequiredService<ProxyHost>());builder.Services.AddSingleton<DemoRunner>();
@@ -30,7 +47,14 @@ app.MapPut("/api/proxy",async(ProxyConfigInput input,ProxyHost p,IHubContext<Eve
 app.MapPost("/api/demo",async(DemoRequest request,DemoRunner demo)=>{if(request.LossPct is <0 or >100)return Results.BadRequest();long run=await demo.StartAsync(request.Text??"SRScope demo transfer",request.LossPct??20);return Results.Accepted(value:new{id=run});});
 app.MapPost("/api/demo/compare",async(CompareDemoRequest request,DemoRunner demo)=>{if(request.LossPct is <0 or >100)return Results.BadRequest();var ids=await demo.StartCompareAsync(request.LossPct??20,request.Seed??123);return Results.Accepted(value:new{gbn=ids.Gbn,sr=ids.Sr});});
 app.MapGet("/healthz",(RunStore s)=>Results.Ok(new{status="ok",run=s.CurrentRun,events=s.CountEvents()}));
-app.Run();
+static bool BindsNonLocalhost(string urls) => urls.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(url =>
+{
+    if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)) return true;
+    string host = uri.Host.Trim('[', ']');
+    return host is not ("localhost" or "127.0.0.1" or "::1");
+});
+await app.RunAsync();
+return 0;
 public partial class Program { }
 public static class EventValidation { public static string? Clamp(string? value)=>value is {Length:>200}?value[..200]:value; }
 public sealed record DemoRequest(string? Text,double? LossPct);

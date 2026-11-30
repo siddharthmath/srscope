@@ -1,0 +1,15 @@
+services:
+  dashboard:
+    build: .
+    image: srscope:latest
+    network_mode: host # Linux host networking lets the proxy see real LAN source addresses.
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+    environment:
+      SRSCOPE_TOKEN: ${SRSCOPE_TOKEN:?Set SRSCOPE_TOKEN in .env}
+      ASPNETCORE_ENVIRONMENT: Production
+    # Non-Linux alternative: remove network_mode and uncomment these ports.
+    # ports:
+    #   - "8080:8080"
+    #   - "5001:5001/udp"
