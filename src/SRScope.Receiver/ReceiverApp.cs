@@ -10,7 +10,7 @@ namespace SRScope.Receiver;
 
 public static class ReceiverApp
 {
-    private const string Usage = "Usage: srscope-receiver --listen port [--out path] [--m 4] [--window 8] [--timeout-ms 1000] [--idle-timeout-ms 30000] [--events path] [--dash http://host:8080] [--token T] [--quiet] [--no-color]\nBoth sides need equal --m, --window, and --timeout-ms.";
+    private const string Usage = "Usage: srscope-receiver --listen port [--out path] [--mode sr|gbn] [--m 4] [--window 8] [--timeout-ms 1000] [--idle-timeout-ms 30000] [--events path] [--dash http://host:8080] [--token T] [--quiet] [--no-color]\nBoth sides need equal --mode, --m, --window, and --timeout-ms.";
 
     public static async Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr, CancellationToken ct)
     {
@@ -19,14 +19,15 @@ public static class ReceiverApp
         int port;
         try
         {
-            parsed = CliArgs.Parse(args, ["listen", "out", "m", "window", "timeout-ms", "idle-timeout-ms", "events", "dash", "token"]);
+            parsed = CliArgs.Parse(args, ["listen", "out", "mode", "m", "window", "timeout-ms", "idle-timeout-ms", "events", "dash", "token"]);
             if (parsed.Has("help")) { await stdout.WriteLineAsync(Usage); return 0; }
             if (parsed.Get("listen") is null) throw new ArgumentException("Option '--listen' is required.");
             port = parsed.GetInt("listen", 0, 1, 65535);
             options = new SrOptions
             {
                 SeqBits = parsed.GetInt("m", 4, 2, 15), WindowSize = parsed.GetInt("window", 8, 1, int.MaxValue),
-                TimeoutMs = parsed.GetInt("timeout-ms", 1000, 20, 60000), IdleTimeoutMs = parsed.GetInt("idle-timeout-ms", 30000, 1, int.MaxValue)
+                TimeoutMs = parsed.GetInt("timeout-ms", 1000, 20, 60000), IdleTimeoutMs = parsed.GetInt("idle-timeout-ms", 30000, 1, int.MaxValue),
+                Mode = parsed.Get("mode")?.ToLowerInvariant() switch { null or "sr" => ProtocolMode.SelectiveRepeat, "gbn" => ProtocolMode.GoBackN, _ => throw new ArgumentException("Option '--mode' must be 'sr' or 'gbn'.") }
             };
             options.Validate();
         }
@@ -46,6 +47,7 @@ public static class ReceiverApp
             if (parsed.Get("events") is string events) { JsonLinesEventSink json = new(events); owned.Add(json); sinks.Add(json); }
             CliEventSink sink = new(stdout, !parsed.Has("no-color"), sinks.ToArray());
             await using UdpTransport transport = new(port, null);
+            await stdout.WriteLineAsync($"mode={(options.Mode == ProtocolMode.GoBackN ? "GBN" : "SR")} m={options.SeqBits} window={options.WindowSize}");
             await stdout.WriteLineAsync($"listening on udp/{transport.LocalPort}");
             foreach (IPAddress address in NetworkInterface.GetAllNetworkInterfaces()
                 .Where(n => n.OperationalStatus == OperationalStatus.Up)

@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {buildComparison} from './compare.js';
+test('comparison winner and percentages',()=>{const c=buildComparison({mode:'GBN',retransmissions:10,durationMs:200},{mode:'SR',retransmissions:5,durationMs:100});assert.equal(c.winner,'SR');assert.equal(c.retxSavedPct,50);});
+test('comparison safe for zero denominators',()=>{const c=buildComparison({retransmissions:0,durationMs:0},{retransmissions:0,durationMs:0});assert.equal(c.winner,'Tie');assert.equal(c.retxSavedPct,0);assert.ok(c.rows.every(r=>Number.isFinite(r.retxWidth)));});
