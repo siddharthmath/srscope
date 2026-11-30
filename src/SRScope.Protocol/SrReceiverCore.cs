@@ -96,7 +96,7 @@ public sealed class SrReceiverCore : IReceiverCore
             _sink.Emit(new ProtocolEvent(DateTimeOffset.UnixEpoch.AddMilliseconds(nowMs), "receiver", kind, seq, type,
                 length, WindowStart: hasWindow ? _rn : windowStart,
                 WindowEnd: hasWindow ? SeqMath.Add(_rn, _options.WindowSize - 1, _options.Space) : windowEnd,
-                Mode: mode, Note: note));
+                Mode: mode ?? "SR", Note: note));
         }
         catch { }
     }

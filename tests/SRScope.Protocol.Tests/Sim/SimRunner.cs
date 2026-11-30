@@ -11,8 +11,8 @@ public static class SimRunner
     {
         List<ProtocolEvent> events = [];
         IEventSink sink = new ListSink(events);
-        SrSenderCore sender = new(options, sink, new ChunkReader(new MemoryStream(data), options.ChunkSize));
-        SrReceiverCore receiver = new(options, sink);
+        ISenderCore sender = ProtocolFactory.CreateSender(options, sink, new ChunkReader(new MemoryStream(data), options.ChunkSize));
+        IReceiverCore receiver = ProtocolFactory.CreateReceiver(options, sink);
         using MemoryStream output = new();
         long now = 0;
         int steps = 0;

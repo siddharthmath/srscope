@@ -9,14 +9,14 @@ namespace SRScope.Sender;
 
 public static class SenderApp
 {
-    private const string Usage = "Usage: srscope-sender --to host:port (--msg text | --file path) [--m 4] [--window 8] [--timeout-ms 1000] [--chunk 256] [--max-retries 10] [--events path] [--dash http://host:8080] [--token T] [--quiet] [--no-color]\nBoth sides need equal --m, --window, and --timeout-ms.";
+    private const string Usage = "Usage: srscope-sender --to host:port (--msg text | --file path) [--mode sr|gbn] [--m 4] [--window 8] [--timeout-ms 1000] [--chunk 256] [--max-retries 10] [--events path] [--dash http://host:8080] [--token T] [--quiet] [--no-color]\nBoth sides need equal --mode, --m, --window, and --timeout-ms.";
 
     public static async Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr, CancellationToken ct)
     {
         CliArgs parsed;
         try
         {
-            parsed = CliArgs.Parse(args, ["to", "msg", "file", "m", "window", "timeout-ms", "chunk", "max-retries", "events", "dash", "token"]);
+            parsed = CliArgs.Parse(args, ["to", "msg", "file", "mode", "m", "window", "timeout-ms", "chunk", "max-retries", "events", "dash", "token"]);
             if (parsed.Has("help")) { await stdout.WriteLineAsync(Usage); return 0; }
             if (parsed.Get("to") is null) throw new ArgumentException("Option '--to' is required.");
             if ((parsed.Get("msg") is null) == (parsed.Get("file") is null)) throw new ArgumentException("Specify exactly one of '--msg' or '--file'.");
@@ -41,6 +41,7 @@ public static class SenderApp
                 SeqBits = parsed.GetInt("m", 4, 2, 15), WindowSize = parsed.GetInt("window", 8, 1, int.MaxValue),
                 TimeoutMs = parsed.GetInt("timeout-ms", 1000, 20, 60000), ChunkSize = parsed.GetInt("chunk", 256, 1, 512),
                 MaxRetries = parsed.GetInt("max-retries", 10, 0, 100)
+                ,Mode = ParseMode(parsed.Get("mode"))
             };
             options.Validate();
             remote = ParseEndpoint(parsed.Get("to")!);
@@ -58,6 +59,7 @@ public static class SenderApp
             if (http is not null) { sinks.Add(http); asyncOwned.Add(http); }
             if (parsed.Get("events") is string events) { JsonLinesEventSink json = new(events); owned.Add(json); sinks.Add(json); }
             CliEventSink sink = new(stdout, !parsed.Has("no-color"), sinks.ToArray());
+            await stdout.WriteLineAsync($"mode={(options.Mode == ProtocolMode.GoBackN ? "GBN" : "SR")} m={options.SeqBits} window={options.WindowSize}");
             await using UdpTransport transport = new(0, remote);
             await using Stream input = sourcePath is null
                 ? new MemoryStream(message!, writable: false)
@@ -87,6 +89,8 @@ public static class SenderApp
         IPAddress address = IPAddress.TryParse(host, out IPAddress? ip) ? ip : Dns.GetHostAddresses(host).FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) ?? throw new ArgumentException($"Host '{host}' did not resolve to IPv4.");
         return new IPEndPoint(address, port);
     }
+
+    private static ProtocolMode ParseMode(string? value) => value?.ToLowerInvariant() switch { null or "sr" => ProtocolMode.SelectiveRepeat, "gbn" => ProtocolMode.GoBackN, _ => throw new ArgumentException("Option '--mode' must be 'sr' or 'gbn'.") };
 
     private static int UsageError(TextWriter stderr, string message) { stderr.WriteLine($"{message}\n{Usage}"); return 2; }
 }

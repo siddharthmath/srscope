@@ -137,7 +137,7 @@ public sealed class SrSenderCore : ISenderCore
         {
             _sink.Emit(new ProtocolEvent(DateTimeOffset.UnixEpoch.AddMilliseconds(nowMs), "sender", kind, seq, type,
                 length, retry, window ? _sf : null, window ? SeqMath.Add(_sf, _options.WindowSize - 1, _options.Space) : null,
-                headerHex, preview, Mode: mode, Note: note));
+                headerHex, preview, Mode: mode ?? "SR", Note: note));
         }
         catch { }
     }
