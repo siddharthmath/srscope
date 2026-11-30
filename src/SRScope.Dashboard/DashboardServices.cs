@@ -31,7 +31,7 @@ public sealed class RunStore
         SELECT r.id,r.mode,
         SUM(CASE WHEN e.kind='PacketSent' THEN 1 ELSE 0 END),SUM(CASE WHEN e.kind='PacketRetransmitted' THEN 1 ELSE 0 END),
         SUM(CASE WHEN e.kind='AckReceived' THEN 1 ELSE 0 END),SUM(CASE WHEN e.kind='ProxyDropped' THEN 1 ELSE 0 END),SUM(CASE WHEN e.kind='ProxyCorrupted' THEN 1 ELSE 0 END),
-        CAST(COALESCE((SELECT (julianday(MAX(ts))-julianday(MIN(ts)))*86400000 FROM events x WHERE x.run_id=r.id AND x.node='sender' AND x.kind IN ('TransferStarted','TransferCompleted')),0) AS INTEGER),
+        CAST(ROUND(COALESCE((SELECT (julianday(MAX(ts))-julianday(MIN(ts)))*86400000 FROM events x WHERE x.run_id=r.id AND x.node='sender' AND x.kind IN ('TransferStarted','TransferCompleted')),0)) AS INTEGER),
         SUM(CASE WHEN e.node='receiver' AND e.kind='PacketDelivered' THEN json_extract(e.json,'$.length') ELSE 0 END),
         SUM(CASE WHEN e.node='receiver' AND e.kind='PacketDelivered' THEN 1 ELSE 0 END)
         FROM runs r LEFT JOIN events e ON e.run_id=r.id WHERE r.id=$id GROUP BY r.id

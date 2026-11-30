@@ -87,6 +87,28 @@ public sealed class DashboardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ProxyConfig_PutAndGet_PersistsIpv4Endpoint()
+    {
+        var config = new
+        {
+            targetHost = "127.0.0.1",
+            targetPort = 5000,
+            forward = new { lossPct = 20 },
+            reverse = new { lossPct = 20 },
+            seed = 123
+        };
+
+        using HttpResponseMessage update = await _client.PutAsJsonAsync("/api/proxy", config);
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        JsonElement restored = await _client.GetFromJsonAsync<JsonElement>("/api/proxy");
+        Assert.Equal("127.0.0.1", restored.GetProperty("targetHost").GetString());
+        Assert.Equal(5000, restored.GetProperty("targetPort").GetInt32());
+        Assert.Equal(20, restored.GetProperty("forward").GetProperty("lossPct").GetDouble());
+        Assert.Equal(123, restored.GetProperty("seed").GetInt32());
+    }
+
+    [Fact]
     public async Task TokenSet_PostRequiresCorrectToken_GetRemainsOpen()
     {
         Environment.SetEnvironmentVariable("SRSCOPE_TOKEN", "correct");
@@ -163,6 +185,81 @@ public sealed class DashboardTests : IAsyncLifetime
             await Task.Delay(50, limit.Token);
         }
         Assert.Fail("Demo did not complete at both protocol endpoints.");
+    }
+
+    [Fact]
+    public async Task SummaryAndCompare_UseStoredEventCountsAndHandCalculatedSavings()
+    {
+        long gbn = await CreateRunAsync("GBN", "GBN");
+        var start = new ProtocolEvent(DateTimeOffset.UnixEpoch.AddMilliseconds(100), "sender", EventKind.TransferStarted, Mode: "GBN");
+        ProtocolEvent[] gbnEvents = [start,
+            new(DateTimeOffset.UnixEpoch.AddMilliseconds(110), "sender", EventKind.PacketSent, 0, Length: 4),
+            new(DateTimeOffset.UnixEpoch.AddMilliseconds(120), "sender", EventKind.PacketRetransmitted, 0),
+            new(DateTimeOffset.UnixEpoch.AddMilliseconds(130), "sender", EventKind.AckReceived, 0),
+            new(DateTimeOffset.UnixEpoch.AddMilliseconds(140), "proxy", EventKind.ProxyDropped),
+            new(DateTimeOffset.UnixEpoch.AddMilliseconds(150), "proxy", EventKind.ProxyCorrupted),
+            new(DateTimeOffset.UnixEpoch.AddMilliseconds(180), "sender", EventKind.TransferCompleted),
+            new(DateTimeOffset.UnixEpoch.AddMilliseconds(170), "receiver", EventKind.PacketDelivered, 0, Length: 4)];
+        await PostEventsAsync(gbn, gbnEvents);
+        long sr = await CreateRunAsync("SR", "SR");
+        await PostEventsAsync(sr, [start with { Mode = "SR" },
+            new(DateTimeOffset.UnixEpoch.AddMilliseconds(120), "sender", EventKind.PacketSent, 0),
+            new(DateTimeOffset.UnixEpoch.AddMilliseconds(130), "sender", EventKind.AckReceived, 0),
+            new(DateTimeOffset.UnixEpoch.AddMilliseconds(180), "sender", EventKind.TransferCompleted)]);
+
+        JsonElement summary = await _client.GetFromJsonAsync<JsonElement>($"/api/runs/{gbn}/summary");
+        Assert.Equal("GBN", summary.GetProperty("mode").GetString());
+        Assert.Equal(1, summary.GetProperty("dataSent").GetInt64());
+        Assert.Equal(1, summary.GetProperty("retransmissions").GetInt64());
+        Assert.Equal(1, summary.GetProperty("acksReceived").GetInt64());
+        Assert.Equal(1, summary.GetProperty("dropped").GetInt64());
+        Assert.Equal(1, summary.GetProperty("corrupted").GetInt64());
+        Assert.Equal(80, summary.GetProperty("durationMs").GetInt64());
+        Assert.Equal(4, summary.GetProperty("bytes").GetInt64());
+        JsonElement comparison = await _client.GetFromJsonAsync<JsonElement>($"/api/compare?a={gbn}&b={sr}");
+        Assert.Equal(100, comparison.GetProperty("retxSavedPct").GetDouble());
+    }
+
+    [Fact]
+    public async Task DemoCompare_ReturnsTwoCompletedRuns()
+    {
+        using HttpResponseMessage response = await _client.PostAsJsonAsync("/api/demo/compare", new { lossPct = 20, seed = 17 });
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        JsonElement ids = await response.Content.ReadFromJsonAsync<JsonElement>();
+        long gbn = ids.GetProperty("gbn").GetInt64(), sr = ids.GetProperty("sr").GetInt64();
+        Assert.NotEqual(gbn, sr);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        while (!deadline.IsCancellationRequested)
+        {
+            if (await CompletedAsync(gbn) && await CompletedAsync(sr)) return;
+            await Task.Delay(50, deadline.Token);
+        }
+        Assert.Fail("Comparison runs did not complete.");
+    }
+
+    private async Task<long> CreateRunAsync(string name, string mode)
+    {
+        using HttpResponseMessage response = await _client.PostAsJsonAsync("/api/runs", new { name, mode });
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt64();
+    }
+
+    private async Task PostEventsAsync(long runId, ProtocolEvent[] events)
+    {
+        Assert.Equal(HttpStatusCode.Accepted, (await _client.PostAsJsonAsync("/api/events", events)).StatusCode);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        while (!deadline.IsCancellationRequested)
+        {
+            if ((await ReadRunEventsAsync(runId)).Length >= events.Length) return;
+            await Task.Delay(20, deadline.Token);
+        }
+        Assert.Fail("Seeded events were not persisted.");
+    }
+
+    private async Task<bool> CompletedAsync(long runId)
+    {
+        JsonElement[] rows = await ReadRunEventsAsync(runId);
+        return rows.Any(e => e.GetProperty("kind").GetString() == "TransferCompleted" && e.GetProperty("node").GetString() == "sender") &&
+            rows.Any(e => e.GetProperty("kind").GetString() == "TransferCompleted" && e.GetProperty("node").GetString() == "receiver");
     }
 
     private async Task<JsonElement[]> ReadEventsAsync()

@@ -69,15 +69,18 @@ On Linux with Docker Compose:
 cp .env.example .env
 ```
 
-Set a private token in `.env`, then run:
+Set a private token in `.env`, then prepare the bind-mounted database directory with your Linux user and start the service:
 
 ```sh
+export SRSCOPE_UID="$(id -u)"
+export SRSCOPE_GID="$(id -g)"
+mkdir -p data
 docker compose up --build -d
 curl http://127.0.0.1:8080/healthz
 docker compose logs -f dashboard
 ```
 
-The dashboard listens on TCP 8080 and proxy on UDP 5001. Compose uses host networking on Linux so it can observe real LAN source addresses. Database files are stored under `./data`; back them up by copying `data/srscope.db` while the dashboard is stopped.
+Compose runs as that non-root UID/GID so it can write to `./data`. The dashboard listens on TCP 8080 and proxy on UDP 5001. Compose uses host networking on Linux so it can observe real LAN source addresses. Back up the database by copying `data/srscope.db` while the dashboard is stopped.
 
 ## CLI options
 

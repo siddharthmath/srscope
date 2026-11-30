@@ -2,6 +2,7 @@ services:
   dashboard:
     build: .
     image: srscope:latest
+    user: "${SRSCOPE_UID:?Export SRSCOPE_UID from id -u}:${SRSCOPE_GID:?Export SRSCOPE_GID from id -g}"
     network_mode: host # Linux host networking lets the proxy see real LAN source addresses.
     restart: unless-stopped
     volumes:
