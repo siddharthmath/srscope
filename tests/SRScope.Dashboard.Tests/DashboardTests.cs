@@ -87,6 +87,28 @@ public sealed class DashboardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ProxyConfig_PutAndGet_PersistsIpv4Endpoint()
+    {
+        var config = new
+        {
+            targetHost = "127.0.0.1",
+            targetPort = 5000,
+            forward = new { lossPct = 20 },
+            reverse = new { lossPct = 20 },
+            seed = 123
+        };
+
+        using HttpResponseMessage update = await _client.PutAsJsonAsync("/api/proxy", config);
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        JsonElement restored = await _client.GetFromJsonAsync<JsonElement>("/api/proxy");
+        Assert.Equal("127.0.0.1", restored.GetProperty("targetHost").GetString());
+        Assert.Equal(5000, restored.GetProperty("targetPort").GetInt32());
+        Assert.Equal(20, restored.GetProperty("forward").GetProperty("lossPct").GetDouble());
+        Assert.Equal(123, restored.GetProperty("seed").GetInt32());
+    }
+
+    [Fact]
     public async Task TokenSet_PostRequiresCorrectToken_GetRemainsOpen()
     {
         Environment.SetEnvironmentVariable("SRSCOPE_TOKEN", "correct");

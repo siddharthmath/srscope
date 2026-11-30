@@ -18,6 +18,15 @@
 
 The dashboard requires `SRSCOPE_TOKEN` in Production whenever it binds to an address other than localhost. Pass the same token to clients with `--token` or the environment variable. Do not expose the dashboard to an untrusted network without a private token.
 
+For Docker Compose, set `SRSCOPE_UID` and `SRSCOPE_GID` to the Linux account that owns the checkout before starting the service. Compose uses these IDs for the non-root container process so it can write the bind-mounted `./data` directory:
+
+```sh
+export SRSCOPE_UID="$(id -u)"
+export SRSCOPE_GID="$(id -g)"
+mkdir -p data
+docker compose up --build -d
+```
+
 ## Operations
 
 - Health: `curl http://127.0.0.1:8080/healthz`.

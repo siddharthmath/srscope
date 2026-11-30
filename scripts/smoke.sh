@@ -46,7 +46,7 @@ for mode in sr gbn; do
     [[ "$summary" == *'"retransmissions":'* && "$summary" == *'"dropped":'* ]] && break
     sleep .2
   done
-  [[ "$summary" =~ "retransmissions":([1-9][0-9]*) ]] || { echo "No retransmissions in $mode smoke run: $summary"; exit 1; }
-  [[ "$summary" =~ "dropped":([1-9][0-9]*) ]] || { echo "No drops in $mode smoke run: $summary"; exit 1; }
+  grep -Eq '"retransmissions":[1-9][0-9]*' <<<"$summary" || { echo "No retransmissions in $mode smoke run: $summary"; exit 1; }
+  grep -Eq '"dropped":[1-9][0-9]*' <<<"$summary" || { echo "No drops in $mode smoke run: $summary"; exit 1; }
 done
 echo 'SMOKE OK'

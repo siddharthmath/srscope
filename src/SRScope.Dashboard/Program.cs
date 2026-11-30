@@ -42,7 +42,7 @@ app.MapGet("/api/runs",(RunStore s)=>Results.Ok(s.Runs()));
 app.MapGet("/api/runs/{id:long}/events",(long id,long? after,int? limit,RunStore s)=>Results.Ok(s.ReadEvents(id,Math.Max(0,after??0),Math.Clamp(limit??200,1,2000))));
 app.MapGet("/api/runs/{id:long}/summary",(long id,RunStore s)=>s.Summary(id) is { } summary?Results.Ok(summary):Results.NotFound());
 app.MapGet("/api/compare",(long a,long b,RunStore s)=>{var left=s.Summary(a);var right=s.Summary(b);if(left is null||right is null)return Results.NotFound();double saved=left.Retransmissions==0?0:(left.Retransmissions-right.Retransmissions)*100.0/left.Retransmissions;return Results.Ok(new{a=left,b=right,retxSavedPct=saved});});
-app.MapGet("/api/proxy",(ProxyHost p)=>Results.Ok(p.Config));
+app.MapGet("/api/proxy",(ProxyHost p)=>Results.Ok(ProxyConfigInput.FromConfig(p.Config)));
 app.MapPut("/api/proxy",async(ProxyConfigInput input,ProxyHost p,IHubContext<EventHub> hub)=>{try{var cfg=input.ToConfig();cfg.Forward.Validate();cfg.Reverse.Validate();p.Config=cfg;await hub.Clients.All.SendAsync("proxy",input);return Results.Ok(input);}catch(Exception ex) when(ex is ArgumentException or FormatException){return Results.BadRequest();}});
 app.MapPost("/api/demo",async(DemoRequest request,DemoRunner demo)=>{if(request.LossPct is <0 or >100)return Results.BadRequest();long run=await demo.StartAsync(request.Text??"SRScope demo transfer",request.LossPct??20);return Results.Accepted(value:new{id=run});});
 app.MapPost("/api/demo/compare",async(CompareDemoRequest request,DemoRunner demo)=>{if(request.LossPct is <0 or >100)return Results.BadRequest();var ids=await demo.StartCompareAsync(request.LossPct??20,request.Seed??123);return Results.Accepted(value:new{gbn=ids.Gbn,sr=ids.Sr});});
@@ -59,14 +59,27 @@ public partial class Program { }
 public static class EventValidation { public static string? Clamp(string? value)=>value is {Length:>200}?value[..200]:value; }
 public sealed record DemoRequest(string? Text,double? LossPct);
 public sealed record CompareDemoRequest(double? LossPct,int? Seed);
-public sealed record ProxyConfigInput(string? TargetHost,int? TargetPort,ProxyRules? Forward,ProxyRules? Reverse,int? Seed){public ProxyConfig ToConfig(){if(Forward is null||Reverse is null)throw new ArgumentException("Forward and reverse rules are required.");if(TargetHost is null&&TargetPort is not null)throw new ArgumentException("Target port requires a target host.");if(TargetPort is <1 or >65535)throw new ArgumentException("Target port must be from 1 to 65535.");IPAddress? address=TargetHost is null?null:IPAddress.Parse(TargetHost);return new(address is null?null:new IPEndPoint(address,TargetPort??5000),Forward,Reverse,Seed);}}
+public sealed record ProxyConfigInput(string? TargetHost,int? TargetPort,ProxyRules? Forward,ProxyRules? Reverse,int? Seed)
+{
+    public ProxyConfig ToConfig()
+    {
+        if(Forward is null||Reverse is null)throw new ArgumentException("Forward and reverse rules are required.");
+        if(TargetHost is null&&TargetPort is not null)throw new ArgumentException("Target port requires a target host.");
+        if(TargetPort is <1 or >65535)throw new ArgumentException("Target port must be from 1 to 65535.");
+        IPAddress? address=TargetHost is null?null:IPAddress.Parse(TargetHost);
+        return new(address is null?null:new IPEndPoint(address,TargetPort??5000),Forward,Reverse,Seed);
+    }
+
+    public static ProxyConfigInput FromConfig(ProxyConfig config) => new(
+        config.Target?.Address.ToString(), config.Target?.Port, config.Forward, config.Reverse, config.Seed);
+}
 
 public sealed class ProxyHost(RunStore store,EventPipeline pipeline):BackgroundService
 {
     private readonly int _port=int.TryParse(Environment.GetEnvironmentVariable("SRSCOPE_PROXY_PORT"),out int p)?p:5001;
     private ProxyConfig _config=Load(store);
-    public ProxyConfig Config {get=>Volatile.Read(ref _config);set{Volatile.Write(ref _config,value);store.SetSetting("proxy",JsonSerializer.Serialize(value));}}
-    private static ProxyConfig Load(RunStore store){try{return JsonSerializer.Deserialize<ProxyConfig>(store.GetSetting("proxy")??"")??new(null,new(),new());}catch{return new(null,new(),new());}}
+    public ProxyConfig Config {get=>Volatile.Read(ref _config);set{Volatile.Write(ref _config,value);store.SetSetting("proxy",JsonSerializer.Serialize(ProxyConfigInput.FromConfig(value)));}}
+    private static ProxyConfig Load(RunStore store){try{return (JsonSerializer.Deserialize<ProxyConfigInput>(store.GetSetting("proxy")??"")??new(null,null,new(),new(),null)).ToConfig();}catch{return new(null,new(),new());}}
     protected override async Task ExecuteAsync(CancellationToken ct){if(Environment.GetEnvironmentVariable("SRSCOPE_PROXY_ENABLED")=="false")return;await using var socket=new UdpDatagramSocket(_port);var proxy=new ImpairmentProxy(socket,pipeline,Config);_ = Task.Run(async()=>{while(!ct.IsCancellationRequested){await Task.Delay(100,ct);proxy.Config=Config;}},ct);await proxy.RunAsync(ct);}
 }
 public sealed class DemoRunner(RunStore store,EventPipeline pipeline)
