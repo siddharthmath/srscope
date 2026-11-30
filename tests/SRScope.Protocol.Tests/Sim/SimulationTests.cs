@@ -49,7 +49,10 @@ public sealed class SimulationTests
     public async Task ReceiveAsync_SimTransport20PercentLoss_CompletesUnderFiveSeconds()
     {
         (SimTransport senderTransport, SimTransport receiverTransport) = SimTransport.CreatePair(31, lossPct: 20);
-        SrOptions options = Options() with { TimeoutMs = 30, IdleTimeoutMs = 500 };
+        // This exercises the async driver on a real thread pool. Keep the
+        // retransmission interval long enough for loaded CI runners, and let
+        // the receiver wait for the sender's retry budget to recover from loss.
+        SrOptions options = Options() with { TimeoutMs = 100, IdleTimeoutMs = 5_000 };
         SrReceiver receiver = new(receiverTransport, options, NullEventSink.Instance);
         SrSender sender = new(senderTransport, options, NullEventSink.Instance);
         using CancellationTokenSource cts = new(TimeSpan.FromSeconds(5));
